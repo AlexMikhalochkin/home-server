@@ -363,6 +363,45 @@
     - frigate_config_file | length > 0
   tags: [deploy]
 
+- name: Render camera event listener configuration
+  ansible.builtin.template:
+    src: camera-events.json.j2
+    dest: "{{ camera_events_config_file }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0640"
+    backup: true
+  no_log: true
+  when:
+    - newton_frigate_enabled | bool
+    - camera_events_config_file | length > 0
+  tags: [prepare]
+
+- name: Check camera event listener configuration
+  ansible.builtin.stat:
+    path: "{{ camera_events_config_file }}"
+  register: camera_events_config
+  become: false
+  when:
+    - newton_frigate_enabled | bool
+    - camera_events_config_file | length > 0
+  tags: [deploy]
+
+- name: Require camera event listener configuration
+  ansible.builtin.assert:
+    that:
+      - camera_events_config.stat.exists
+      - camera_events_config.stat.isreg
+      - camera_events_config.stat.readable
+    fail_msg: >-
+      Camera events require readable configuration at {{ camera_events_config_file }}.
+      Run full configure to render the credential-free camera map, then rerun deploy.
+  become: false
+  when:
+    - newton_frigate_enabled | bool
+    - camera_events_config_file | length > 0
+  tags: [deploy]
+
 - name: Pull Docker images
   ansible.builtin.command:
     cmd: >-

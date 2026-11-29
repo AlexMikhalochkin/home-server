@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from urllib.parse import urlsplit
 
 from jinja2 import Environment, StrictUndefined
 import yaml
@@ -18,6 +19,8 @@ TEMPLATES = ROOT / "ansible/roles/docker_stack/templates"
 JINJA = Environment(undefined=StrictUndefined)
 JINJA.filters["bool"] = lambda value: str(value).lower() in ("true", "yes", "1")
 JINJA.filters["quote"] = shlex.quote
+JINJA.filters["urlsplit"] = lambda value, field: getattr(urlsplit(value), field)
+JINJA.filters["to_json"] = json.dumps
 
 
 def load(path):
@@ -148,16 +151,61 @@ class InfrastructureTests(unittest.TestCase):
             env=os.environ | {
                 "FRIGATE_CONFIG_DIRECTORY": "/tmp/infrastructure-test/config",
                 "FRIGATE_STORAGE_DIRECTORY": "/tmp/infrastructure-test/storage",
+                "CAMERA_EVENTS_CONFIG_DIRECTORY": "/tmp/infrastructure-test/events/config",
+                "CAMERA_EVENTS_STATE_DIRECTORY": "/tmp/infrastructure-test/events/state",
+                "DEPLOY_UID": "999",
+                "DEPLOY_GID": "989",
                 "TIMEZONE": "UTC",
                 "HOST_IP": "127.0.0.1",
             },
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         services = json.loads(result.stdout)["services"]
-        self.assertEqual(set(services), {"frigate"})
+        self.assertEqual(set(services), {"frigate", "camera-events"})
         ports = {port["target"] for port in services["frigate"]["ports"]}
         self.assertIn(8971, ports)
         self.assertNotIn(5000, ports)
+        listener = services["camera-events"]
+        self.assertEqual(listener["user"], "999:989")
+        self.assertEqual(listener["depends_on"]["frigate"]["condition"], "service_healthy")
+        self.assertTrue(listener["read_only"])
+        self.assertEqual(listener["cap_drop"], ["ALL"])
+        volumes = {volume["target"]: volume for volume in listener["volumes"]}
+        self.assertTrue(volumes["/app"]["read_only"])
+        self.assertTrue(volumes["/config"]["read_only"])
+        self.assertFalse(volumes["/state"].get("read_only", False))
+        self.assertEqual({port["target"] for port in listener["ports"]}, {8345})
+
+    def test_camera_listener_configuration_contains_only_camera_names_and_ip_addresses(self):
+        source = TEMPLATES / "camera-events.json.j2"
+        self.assertTrue(source.exists(), "Credential-free camera listener config is missing")
+        config = json.loads(render(source.read_text(), {
+            "newton_frigate_vault": {
+                "camera1": {"rtsp_main": "rtsp://user:example-secret@192.168.1.247:554/main"},
+                "camera2": {"rtsp_main": "rtsp://user:example-secret@192.168.1.246:554/main"},
+            },
+        }))
+        self.assertEqual(config, {"camera1": "192.168.1.247", "camera2": "192.168.1.246"})
+
+    def test_listener_config_is_prepared_once_and_required_before_fast_deploy(self):
+        tasks = load("ansible/roles/docker_stack/tasks/main.yml")
+        names = [task["name"] for task in tasks]
+        self.assertIn("Render camera event listener configuration", names)
+        prepare = tasks[names.index("Render camera event listener configuration")]
+        self.assertEqual(prepare["tags"], ["prepare"])
+        self.assertTrue(prepare["no_log"])
+        self.assertEqual(prepare["ansible.builtin.template"]["mode"], "0640")
+        self.assertIn("Require camera event listener configuration", names)
+        guard = tasks[names.index("Require camera event listener configuration")]
+        self.assertEqual(guard["tags"], ["deploy"])
+        self.assertFalse(guard["become"])
+        self.assertLess(names.index(guard["name"]), names.index("Start Docker stack"))
+        newton = load("ansible/github/inventory/host_vars/newton/main.yml")
+        paths = {entry["path"]: entry for entry in newton["stack_directories"]}
+        for kind in ("CONFIG", "STATE"):
+            self.assertIn(f"CAMERA_EVENTS_{kind}_DIRECTORY", newton["stack_env"])
+            directory = paths[f"{{{{ stack_env.CAMERA_EVENTS_{kind}_DIRECTORY }}}}"]
+            self.assertEqual(directory["owner"], "{{ deploy_user }}")
 
     def test_workflows_use_the_requested_branch_and_serialize_each_host(self):
         groups = []
@@ -377,12 +425,14 @@ class InfrastructureTests(unittest.TestCase):
         self.assertNotIn("Load encrypted", result.stdout)
         self.assertNotIn("Create deploy system user", result.stdout)
         self.assertNotIn("Render Frigate configuration", result.stdout)
+        self.assertNotIn("Render camera event listener configuration", result.stdout)
+        self.assertIn("Require camera event listener configuration", result.stdout)
         self.assertLess(
             result.stdout.index("Require media storage"),
             result.stdout.index("Clone or update home-server repository"),
         )
 
-    def test_frigate_camera_policy_is_unchanged(self):
+    def test_frigate_retains_external_events_without_server_side_detection(self):
         config = yaml.safe_load(render((TEMPLATES / "frigate-config.yaml.j2").read_text(), {
             "newton_frigate_vault": {
                 camera: {"rtsp_main": "rtsp://example/main", "rtsp_detect": "rtsp://example/sub"}
@@ -392,7 +442,12 @@ class InfrastructureTests(unittest.TestCase):
         expected = {
             "detect": {"enabled": False, "width": 704, "height": 576, "fps": 1},
             "motion": {"enabled": False},
-            "record": {"enabled": True, "alerts": {"retain": {"days": 14, "mode": "motion"}}},
+            "record": {
+                "enabled": True,
+                "continuous": {"days": 0},
+                "motion": {"days": 0},
+                "alerts": {"retain": {"days": 14, "mode": "all"}},
+            },
             "snapshots": {"enabled": True, "retain": {"default": 14}},
         }
         for camera in config["cameras"].values():

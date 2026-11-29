@@ -30,10 +30,13 @@ newton_frigate_enabled: true
 stack_env:
   FRIGATE_CONFIG_DIRECTORY: "{{ deploy_base_dir }}/newton/frigate/config"
   FRIGATE_STORAGE_DIRECTORY: "{{ deploy_base_dir }}/newton/frigate/storage"
+  CAMERA_EVENTS_CONFIG_DIRECTORY: "{{ deploy_base_dir }}/newton/camera-events/config"
+  CAMERA_EVENTS_STATE_DIRECTORY: "{{ deploy_base_dir }}/newton/camera-events/state"
   TIMEZONE: Europe/Berlin
   HOST_IP: "0.0.0.0"
 frigate_config_file: "{{ stack_env.FRIGATE_CONFIG_DIRECTORY }}/config.yaml"
 frigate_config_template: frigate-config.yaml.j2
+camera_events_config_file: "{{ stack_env.CAMERA_EVENTS_CONFIG_DIRECTORY }}/cameras.json"
 
 stack_directories:
   - path: "{{ stack_env.FRIGATE_CONFIG_DIRECTORY }}"
@@ -44,3 +47,9 @@ stack_directories:
     owner: "{{ deploy_user }}"
     group: "{{ deploy_user }}"
     recurse: true
+  - path: "{{ stack_env.CAMERA_EVENTS_CONFIG_DIRECTORY }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+  - path: "{{ stack_env.CAMERA_EVENTS_STATE_DIRECTORY }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"

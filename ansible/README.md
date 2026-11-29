@@ -86,6 +86,63 @@ into `.env`, and full configure renders
 restrictive permissions. Ansible creates both directories with mode `0750` without overwriting
 existing Frigate state.
 
+Newton retains externally triggered alert recordings for 14 days, including
+the configured pre/post-capture windows. Continuous and motion-only retention
+are disabled, as are Frigate's motion and object detection. Alert retention uses
+`mode: all`: `mode: motion` would discard footage when local motion analysis is
+disabled. Recording remains enabled to buffer the camera streams in the
+`/tmp/cache` tmpfs; event-only retention does not stop streaming or all decoding.
+The Newton-only `camera-events` container receives camera notifications on port
+`8345`, then calls Frigate's internal API to create manual alert recordings.
+It does not perform image analysis or save camera notification attachments.
+
+Full configure renders a credential-free camera-name/IP map from the Vault RTSP
+URLs into `/opt/github-deploy/newton/camera-events/config/cameras.json`. The
+deploy-owned `state` sibling directory holds the durable SQLite alarm queue and
+cooldowns; both paths are rendered into `.env` as `CAMERA_EVENTS_CONFIG_DIRECTORY`
+and `CAMERA_EVENTS_STATE_DIRECTORY`. Fast deploy requires the existing config
+but does not read Vault or create directories. The listener runs as
+`DEPLOY_UID:DEPLOY_GID` with read-only code/configuration and root filesystem.
+
+Configure each HiWatch/Hikvision camera's **Motion Detection** to enable its grid
+(an empty grid detects nothing), preserve the desired sensitivity and target
+types, and enable **Notify Surveillance Center** during the desired schedule.
+Set **Alarm Server** to Newton's camera-reachable wired address, currently
+`192.168.1.9`, HTTP port `8345`, path `/events`, XML notifications without
+authentication. Camera settings are device-side and are not changed by Ansible.
+The plug-in-dependent browser grid can display misleading defaults: use ISAPI
+readback to confirm it. The Alarm Server Test checks connectivity only; walk in
+view of each camera to verify an actual multipart `VMD/active` POST and a playable
+Frigate alert clip. Only the configured camera source IPs are accepted. This is
+a LAN-only, source-IP allowlisted endpoint, not an authenticated Internet service;
+do not expose port `8345` through a public proxy or port forward.
+
+Accepted motion is committed to SQLite before HTTP 200. Each camera gets a
+60-second `camera_motion` event, including recording; repeated notifications
+are coalesced for 45 seconds. Continued alarms after that boundary create
+overlapping events, while quiet cameras do not keep recording indefinitely.
+A camera that sends only one alarm per motion episode gets only one bounded
+event. Frigate outages retry every five seconds, independently per camera, and
+pending alarms/cooldowns survive a listener restart. A lost API response can
+produce a duplicate bounded event; a delayed notification cannot recover video
+already evicted from Frigate's cache. No stop/inactive notification is required.
+
+Check `docker logs --since 5m camera-events` and `GET /health` on port `8345`.
+Before device changes, save timestamped copies of the ISAPI motion detection,
+HTTP host, VMD linkage, and schedule XML; restore those exact documents to roll
+back the cameras. Stop just `camera-events` to disable new triggers without
+interrupting Frigate or deleting existing clips. Do not delete its state directory
+during a restart or redeploy.
+
+Frigate 0.18 also checks free filesystem space every five minutes and removes
+the oldest unprotected recordings when less than approximately one hour of
+recording capacity remains. This can shorten the 14-day retention period;
+under extreme disk pressure, even recordings marked to keep indefinitely
+can be deleted if unprotected recordings do not free enough space.
+It is an emergency free-space safeguard, not a configurable GB quota for Frigate.
+On a shared OS disk, use a dedicated recording filesystem if a hard storage
+boundary is required; do not rely on the safeguard to reserve OS space.
+
 When migrating the validated live prototype to Ansible management, stop and
 remove its manually created `frigate` container before the first Compose
 deployment. Populate `vault/newton-frigate.yml` from the validated camera URLs

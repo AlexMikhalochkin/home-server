@@ -1,6 +1,39 @@
 name: home-server-newton
 
 services:
+  camera-events:
+    image: python:3.13-slim
+    container_name: camera-events
+    depends_on:
+      frigate:
+        condition: service_healthy
+    volumes:
+      - ./camera-events:/app:ro
+      - ${CAMERA_EVENTS_CONFIG_DIRECTORY}:/config:ro
+      - ${CAMERA_EVENTS_STATE_DIRECTORY}:/state
+    ports:
+      - '${HOST_IP}:8345:8345'
+    command: [ python, -u, /app/server.py ]
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8345/health', timeout=3).close()
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    user: '${DEPLOY_UID:?DEPLOY_UID is required}:${DEPLOY_GID:?DEPLOY_GID is required}'
+    cap_drop: [ ALL ]
+    profiles: [ newton ]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+
   frigate:
     image: ghcr.io/blakeblackshear/frigate:0.18.0
     container_name: frigate

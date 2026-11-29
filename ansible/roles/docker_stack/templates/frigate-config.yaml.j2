@@ -16,10 +16,14 @@ motion:
   enabled: false
 record:
   enabled: true
+  continuous:
+    days: 0
+  motion:
+    days: 0
   alerts:
     retain:
       days: 14
-      mode: motion
+      mode: all
 snapshots:
   enabled: true
   retain:
