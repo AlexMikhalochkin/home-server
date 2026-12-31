@@ -512,13 +512,15 @@ App state is backed up nightly with [restic](https://restic.net/) to S3 by the `
 
 - **Backed up:** everything a service writes or its UI can change — Home Assistant,
   Zigbee2MQTT, qBittorrent, Jackett, Plex (database and preferences), Jellyfin (data and
-  configuration) and Grafana. The list is `backup_paths` in
+  configuration), Grafana and Music Assistant (including its Spotify and Yandex logins).
+  The list is `backup_paths` in
   `inventory/host_vars/chris/main.yml`.
 - **Not backed up:** media/downloads, caches, artwork/metadata, logs, Prometheus history and
   Home Assistant's own `backups/` folder (`backup_excludes`). These are replaceable.
 - **When:** daily at 04:00 (±10 min). Home Assistant, Zigbee2MQTT, Plex, Jellyfin,
-  qBittorrent, Jackett and Grafana are stopped for the snapshot (about a minute) so their
-  databases are consistent, and are always restarted, even if the backup fails.
+  qBittorrent, Jackett, Grafana and Music Assistant are stopped for the snapshot (about a
+  minute) so their databases are consistent, and are always restarted, even if the backup
+  fails.
 - **Retention:** 7 daily, 4 weekly, 6 monthly snapshots.
 - **Verification:** on the 1st of each month, `restic check --read-data-subset=5%` and a
   restore of the canary file from the last *successful* backup's snapshot.

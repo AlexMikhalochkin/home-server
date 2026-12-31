@@ -464,6 +464,7 @@ class ChrisBackupConfigTests(unittest.TestCase):
             "/var/lib/docker/volumes/home-server_jellyfin-config/_data",
             "/var/lib/docker/volumes/home-server_qbittorrent-data/_data",
             "/var/lib/docker/volumes/home-server_jackett-data/_data",
+            "/var/lib/docker/volumes/home-server_music-assistant-data/_data",
         ])
 
     def test_chris_excludes_rebuildable_data(self):
@@ -481,7 +482,7 @@ class ChrisBackupConfigTests(unittest.TestCase):
     def test_chris_quiesces_state_owning_containers(self):
         self.assertEqual(set(self.host_vars()["backup_quiesce_containers"]), {
             "home-assistant", "zigbee2mqtt", "plex", "jellyfin", "qbittorrent", "jackett",
-            "grafana",
+            "grafana", "music-assistant",
         })
 
 

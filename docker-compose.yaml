@@ -122,6 +122,24 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  music-assistant:
+    image: ghcr.io/music-assistant/server:2.11.1
+    container_name: music-assistant
+    volumes:
+      # kics-scan ignore-line
+      - music-assistant-data:/data
+    environment:
+      - TZ=${TIMEZONE}
+    # Player discovery and streaming (mDNS, Spotify Connect, Yandex Station) need the LAN.
+    # kics-scan ignore-line
+    network_mode: host
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    profiles: [ chris ]
+    security_opt:
+      - no-new-privileges:true
+
   node-exporter:
     image: prom/node-exporter:v1.12.1
     container_name: node-exporter
@@ -292,4 +310,5 @@ volumes:
   grafana-data:
   jellyfin-cache:
   jellyfin-config:
+  music-assistant-data:
   prometheus-data:

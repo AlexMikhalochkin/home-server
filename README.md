@@ -64,6 +64,7 @@ Internet access are not configured by this change.
 | Home Assistant | `http://ha.home.arpa/` | `http://<chris-lan-ip>:8123/` |
 | Jellyfin | `http://jellyfin.home.arpa/` | `http://<chris-lan-ip>:8096/` |
 | Plex | `http://plex.home.arpa/web/` | `http://<chris-lan-ip>:32400/web/` |
+| Music Assistant | `http://music.home.arpa/` | `http://<chris-lan-ip>:8095/` |
 | Grafana | `http://grafana.home.arpa/` | `http://<chris-lan-ip>:3000/` |
 | Dozzle | `http://dozzle.home.arpa/` | `http://<chris-lan-ip>:8888/` |
 | Zigbee2MQTT | `http://z2m.home.arpa/` | `http://<chris-lan-ip>:8080/` |
@@ -78,7 +79,8 @@ requires its trailing slash.
 Routes are maintained in `traefik/dynamic/home.yml`, mounted as a watched
 directory. Normal services use Compose DNS names. Home Assistant is reached
 through `openvpn:8123` because it shares that container's network namespace;
-Plex uses `host.docker.internal:32400` because it uses host networking.
+Plex and Music Assistant use `host.docker.internal:32400` and
+`host.docker.internal:8095` because they use host networking.
 qBittorrent remains defined in the private Compose repository but is routed
 here through its existing shared Compose network. An optional or stopped
 service's hostname will return a gateway error; defining a route does not

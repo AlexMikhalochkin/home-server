@@ -69,7 +69,7 @@ Services are grouped by profile to control which run on a given host:
 
 | Profile | Services |
 |---|---|
-| `chris` | dozzle, grafana, home-assistant, jellyfin, matterbridge, mosquitto, node-exporter, openvpn, plex, prometheus, traefik |
+| `chris` | dozzle, grafana, home-assistant, jellyfin, matterbridge, mosquitto, music-assistant, node-exporter, openvpn, plex, prometheus, traefik |
 | `chris-zigbee` | zigbee2mqtt (only when USB dongle physically present) |
 | `newton` | Frigate-only Newton environment (selected through its dedicated Compose file) |
 | `local` | mosquitto variants for other hosts |

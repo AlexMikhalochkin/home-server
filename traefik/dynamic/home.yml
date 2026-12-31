@@ -16,6 +16,10 @@ http:
       entryPoints: [web]
       rule: "Host(`jellyfin.home.arpa`)"
       service: jellyfin
+    music-assistant:
+      entryPoints: [web]
+      rule: "Host(`music.home.arpa`)"
+      service: music-assistant
     plex:
       entryPoints: [web]
       rule: "Host(`plex.home.arpa`)"
@@ -51,6 +55,11 @@ http:
       loadBalancer:
         servers:
           - url: http://jellyfin:8096
+    music-assistant:
+      loadBalancer:
+        servers:
+          # Music Assistant uses host networking rather than the Compose bridge.
+          - url: http://host.docker.internal:8095
     plex:
       loadBalancer:
         servers:

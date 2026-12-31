@@ -114,6 +114,7 @@ backup_paths:
   - /var/lib/docker/volumes/home-server_jellyfin-config/_data
   - /var/lib/docker/volumes/home-server_qbittorrent-data/_data
   - /var/lib/docker/volumes/home-server_jackett-data/_data
+  - /var/lib/docker/volumes/home-server_music-assistant-data/_data
 # Rebuildable caches, artwork, logs and redundant app-native backups.
 backup_excludes:
   - "{{ backup_plex_dir }}/Cache"
@@ -137,3 +138,4 @@ backup_quiesce_containers:
   - qbittorrent
   - jackett
   - grafana
+  - music-assistant
